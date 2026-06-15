@@ -1,0 +1,45 @@
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/avimax_central
+    username: avimax
+    password: avimax
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+mqtt:
+  broker-url: tcp://localhost:1883
+  client-id: avimax-central
+  subscriptions:
+    - avicola/galpon/+/lecturas
+    - avicola/galpon/+/actuadores/respuestas
+    - avicola/gateway/+/estado
+    - avicola/galpon/+/sync/ack
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+
+cors:
+  allowed-origins: "*"
+
+app:
+  retry:
+    enabled: ${MQTT_RETRY_ENABLED:true}
+    interval-ms: ${MQTT_RETRY_INTERVAL_MS:15000}
+    command-timeout-seconds: ${MQTT_COMMAND_TIMEOUT_SECONDS:30}
+    programming-timeout-seconds: ${MQTT_PROGRAMMING_TIMEOUT_SECONDS:30}
+    max-attempts: ${MQTT_MAX_ATTEMPTS:10}

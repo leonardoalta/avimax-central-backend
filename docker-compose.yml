@@ -1,0 +1,56 @@
+services:
+  postgres-central:
+    image: postgres:15
+    container_name: avimax-postgres-central
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-avimax_central}
+      POSTGRES_USER: ${POSTGRES_USER:-avimax}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-avimax}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres_central_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-avimax} -d ${POSTGRES_DB:-avimax_central}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mqtt-broker:
+    image: eclipse-mosquitto:2
+    container_name: avimax-mqtt-broker
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+
+  avimax-central-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: avimax-central-backend
+    restart: unless-stopped
+    depends_on:
+      postgres-central:
+        condition: service_healthy
+      mqtt-broker:
+        condition: service_started
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-central:5432/${POSTGRES_DB:-avimax_central}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-avimax}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-avimax}
+      MQTT_BROKER_URL: tcp://mqtt-broker:1883
+      MQTT_CLIENT_ID: avimax-central-backend
+      SPRING_JPA_OPEN_IN_VIEW: "false"
+
+volumes:
+  postgres_central_data:
+  mosquitto_data:
+  mosquitto_log:
